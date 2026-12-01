@@ -4,6 +4,12 @@ Snip any part of your screen and ask AI to explain, solve, or debug it. Supports
 
 **[Download directly from the Chrome Web Store](https://chromewebstore.google.com/detail/snip-ask-ai-screen-assist/bhbmfojjmimjpdkebhhipkffjkcglofo)**
 
+## Demo
+
+![Snip & Ask Demo](assets/snip_and_ask_gif.gif)
+
+[Watch the full demo on YouTube](https://www.youtube.com/watch?v=8l1faIe5hic)
+
 ## Key Features
 
 - **Guest Mode**: Try the extension instantly without needing an API key.
