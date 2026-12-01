@@ -1,6 +1,6 @@
 # Snip & Ask
 
-Snip any part of your screen and ask AI to explain, solve, or debug it. Supports Groq, Gemini, OpenAI, OpenRouter, DeepSeek, Cerebras, Z.AI (GLM), Kimi (Moonshot), Meta (Model API), and Ollama.
+Snip any part of your screen and ask AI to explain, solve, or debug it. Supports Groq, Gemini, OpenAI, OpenRouter, and Ollama.
 
 **[Download directly from the Chrome Web Store](https://chromewebstore.google.com/detail/snip-ask-ai-screen-assist/bhbmfojjmimjpdkebhhipkffjkcglofo)**
 
@@ -8,7 +8,7 @@ Snip any part of your screen and ask AI to explain, solve, or debug it. Supports
 
 - **Guest Mode**: Try the extension instantly without needing an API key.
 - **Auto Mode**: In Guest Mode, choose Auto to route requests through an available Groq model, avoid single-model rate-limit dead ends, and fall back to a vision-capable model for image snips when OCR is not enough.
-- **Bring Your Own Key (BYOK)**: Connect your own API keys for Groq, Gemini, OpenAI, OpenRouter, DeepSeek, Cerebras, Z.AI (GLM), Kimi (Moonshot), Meta (Model API), or local Ollama for unlimited access and full control.
+- **Bring Your Own Key (BYOK)**: Connect your own API keys for Groq, Gemini, OpenAI, OpenRouter, or local Ollama for unlimited access and full control.
 - **Universal Capture**: Works on any website, local file, or PDF open in Chrome.
 - **Right-Click Ask**: Simply select text or an image, right-click, and ask the AI instantly via the context menu.
 - **Custom Modes**: Create and tailor custom system prompts and modes for your specific workflows.
@@ -30,7 +30,7 @@ Snip any part of your screen and ask AI to explain, solve, or debug it. Supports
 ## Prerequisites
 
 - Google Chrome browser (or Chromium-based alternative)
-- Optional: API keys for any supported provider (Groq, Gemini, OpenAI, OpenRouter, DeepSeek, Cerebras, Z.AI, Kimi, Meta)
+- Optional: API keys for any supported provider (Groq, Gemini, OpenAI, OpenRouter)
 - Optional: Ollama installed locally for offline inference
 - Optional: Node.js (for deploying the Cloudflare Worker)
 
@@ -60,39 +60,7 @@ cd Snip-Ask-Chrome-Extension
 
 ### AI Providers
 
-Providers fall into two groups.
-
-**Dedicated services** (`src/background/ai/providers/`) — Groq, Gemini, OpenAI, OpenRouter and Ollama each have their own class because they need provider-specific request shaping (Gemini's own wire format, OpenAI's Responses API, Groq's reasoning guards, Ollama's local host).
-
-**Registry providers** (`src/background/models/provider-registry.js`) — DeepSeek, Cerebras, Z.AI (GLM), Kimi (Moonshot) and Meta (Model API) all speak the OpenAI `/chat/completions` format, so they share `OpenAICompatibleService` and are described declaratively in one file:
-
-| Provider | Prefix | Endpoint | Key | Default models |
-| --- | --- | --- | --- | --- |
-| DeepSeek | `deepseek:` | `api.deepseek.com/chat/completions` | `deepseekKey` | `deepseek-flash` (V4.1, 1M ctx, vision) |
-| Cerebras | `cerebras:` | `api.cerebras.ai/v1/chat/completions` | `cerebrasKey` | `gpt-oss-120b`, `qwen-3.8-27b` (text only) |
-| Z.AI (GLM) | `zai:` | `api.z.ai/api/paas/v4/chat/completions` | `zaiKey` | `glm-5.3`, `glm-5.3-flash`, `glm-4.6v` |
-| Kimi (Moonshot) | `moonshot:` | `api.moonshot.ai/v1/chat/completions` | `moonshotKey` | `kimi-k3`, `kimi-k2.6`, `kimi-k2.7-code` |
-| Meta (Model API) | `meta:` | `api.meta.ai/v1/chat/completions` | `metaKey` | `muse-spark-1.3` |
-
-Everything downstream reads the registry: routing, credential lookup, guest-mode detection, popup toggles, API key inputs, model dropdowns, custom-model prompts, and the models settings tab. Nothing else hardcodes an endpoint or model ID.
-
-#### Adding another OpenAI-compatible provider
-
-1. Add one entry to `OPENAI_COMPATIBLE_PROVIDERS` in `src/background/models/provider-registry.js`.
-2. Add its `hostPermission` value to `host_permissions` in `manifest.json`.
-3. Run `npm test` — the registry tests check prefix/storage-key uniqueness, that the host permission matches the endpoint origin and is declared in the manifest, that custom-model patterns accept the provider's own model IDs, and that every model gets a real context budget.
-
-Set `textOnly: true` for a provider that cannot accept images (Cerebras), and `vision: true` on individual models that can. Text-only models receive an OCR'd text payload instead of the image. The text-only prefixes are also listed in `isVisionModel()` in `src/content/ui-helpers.js`, which decides client-side whether to OCR before sending.
-
-#### Verifying a provider without having used it before
-
-Model IDs and endpoints come from each provider's public docs and change over time. To check one against a live key:
-
-1. Enable the provider in Settings and paste the key.
-2. Pick one of its models — the popup runs a real validation request through `VALIDATE_CUSTOM_MODEL` and surfaces the provider's own error (`Invalid <provider> API key`, `model not found`, rate limit details, and so on).
-3. If a model ID is stale, use **Custom Model** in that provider's dropdown to enter the current ID, then update the registry entry.
-
-A wrong endpoint or model ID is always a one-line fix in `provider-registry.js`.
+Dedicated provider services live in `src/background/ai/providers/` — Groq, Gemini, OpenAI, OpenRouter, and Ollama each have their own service class to handle provider-specific request shaping (Gemini's native format, OpenAI's Responses API, Groq's reasoning guards, OpenRouter routing, and Ollama's local host).
 
 ### Directory Structure
 
@@ -114,7 +82,7 @@ A wrong endpoint or model ID is always a one-line fix in `provider-registry.js`.
 1. User triggers a snip or text selection via Chrome context menu or keyboard shortcut.
 2. Content script captures the screen or text and sends it to the background worker.
 3. If an image is captured and the selected AI model is text-only, the background worker delegates the image to the offscreen document for local OCR via Tesseract.js.
-4. Background worker routes the query to the appropriate AI service based on the model's `provider:` prefix (Groq, Gemini, OpenAI, OpenRouter, an OpenAI-compatible provider from the registry, or local Ollama).
+4. Background worker routes the query to the appropriate AI service based on the model's `provider:` prefix (Groq, Gemini, OpenAI, OpenRouter, or local Ollama).
 5. If using Guest Mode, the request routes through the proxy backend.
 6. The AI response is returned to the popup or side panel UI and rendered using KaTeX and DOMPurify.
 
